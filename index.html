@@ -249,6 +249,24 @@
             </div>
         </div>
 
+        <!-- Movement Pattern Calendar Modal -->
+        <div id="calendar-modal" class="modal hidden">
+            <div class="modal-content">
+                <h3 id="calendar-title">Pattern</h3>
+                <div class="calendar-nav mt-2">
+                    <button class="btn btn-secondary btn-sm" id="calendar-prev" type="button" aria-label="Previous month">←</button>
+                    <span id="calendar-month-label" class="calendar-month-label"></span>
+                    <button class="btn btn-secondary btn-sm" id="calendar-next" type="button" aria-label="Next month">→</button>
+                </div>
+                <div id="calendar-grid" class="calendar-grid mt-2"></div>
+                <div class="calendar-legend mt-2">
+                    <span class="calendar-legend-dot"></span><span>Days logged — tap a day for details</span>
+                </div>
+                <div id="calendar-day-details" class="hidden mt-2"></div>
+                <button class="btn btn-secondary mt-4 w-100" id="btn-close-calendar" type="button">Close</button>
+            </div>
+        </div>
+
         <!-- Toast Notification -->
         <div id="toast" class="toast hidden"></div>
     </main>

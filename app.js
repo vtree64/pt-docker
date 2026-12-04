@@ -284,6 +284,14 @@ function renderRoutinesTab() {
 function setupEventListeners() {
     document.getElementById('btn-freeform').addEventListener('click', () => openWorkoutForm('pt', []));
     document.getElementById('btn-other').addEventListener('click', () => openWorkoutForm('other', []));
+
+    // Movement pattern calendar
+    document.getElementById('btn-close-calendar').addEventListener('click', closeCalendarModal);
+    document.getElementById('calendar-prev').addEventListener('click', () => shiftCalendarMonth(-1));
+    document.getElementById('calendar-next').addEventListener('click', () => shiftCalendarMonth(1));
+    document.getElementById('calendar-modal').addEventListener('click', event => {
+        if (event.target.id === 'calendar-modal') closeCalendarModal();
+    });
     let newRoutineExercises = [];
 
     document.getElementById('btn-create-routine').addEventListener('click', () => {
@@ -760,7 +768,7 @@ function renderHistory(filter) {
             const count = patternCounts[m];
             
             const card = document.createElement('div');
-            card.className = 'muscle-card';
+            card.className = 'muscle-card muscle-card-clickable';
             if (count >= 3) card.classList.add('status-green');
             else if (count >= 1) card.classList.add('status-yellow');
             else card.classList.add('status-red');
@@ -769,6 +777,16 @@ function renderHistory(filter) {
                 <div class="muscle-name">${m}</div>
                 <div class="muscle-days">${count}×</div>
             `;
+            card.setAttribute('role', 'button');
+            card.setAttribute('tabindex', '0');
+            card.setAttribute('aria-label', `${m}: ${count} times in the last 10 days. Tap to see the calendar.`);
+            card.addEventListener('click', () => openPatternCalendar(m));
+            card.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openPatternCalendar(m);
+                }
+            });
             trackerEl.appendChild(card);
         });
     }
@@ -876,6 +894,121 @@ function renderCardioTracker() {
         <div class="cardio-week">This week: ${weekCount} session${weekCount === 1 ? '' : 's'} · ${weekMinutes} min</div>
     `;
     trackerEl.appendChild(card);
+}
+
+// --- History: Movement Pattern Calendar ---
+const calendarState = { pattern: null, year: 0, month: 0 };
+
+// All logged entries for a movement pattern (load exercises only, same rules
+// as the tracker cards).
+function entriesForPattern(pattern) {
+    const result = [];
+    workoutLogs.forEach(log => {
+        if (log.workout_kind === 'cardio') return;
+        log.entries.forEach(entry => {
+            const ex = exercisesMap[entry.exercise_id];
+            if (!ex || ex.type === 'stretch') return;
+            if (movementPattern(ex) === pattern) {
+                result.push({ date: log.date, name: ex ? ex.name : 'Unknown exercise' });
+            }
+        });
+    });
+    return result;
+}
+
+function dateKey(ts) {
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function openPatternCalendar(pattern) {
+    calendarState.pattern = pattern;
+    const now = new Date();
+    calendarState.year = now.getFullYear();
+    calendarState.month = now.getMonth();
+    document.getElementById('calendar-title').textContent = `${pattern} — Logged Days`;
+    renderCalendar();
+    document.getElementById('calendar-modal').classList.remove('hidden');
+}
+
+function closeCalendarModal() {
+    document.getElementById('calendar-modal').classList.add('hidden');
+}
+
+function shiftCalendarMonth(delta) {
+    calendarState.month += delta;
+    if (calendarState.month < 0) { calendarState.month = 11; calendarState.year--; }
+    if (calendarState.month > 11) { calendarState.month = 0; calendarState.year++; }
+    renderCalendar();
+}
+
+function renderCalendar() {
+    const { pattern, year, month } = calendarState;
+    const gridEl = document.getElementById('calendar-grid');
+    const labelEl = document.getElementById('calendar-month-label');
+    const detailsEl = document.getElementById('calendar-day-details');
+    if (!gridEl) return;
+
+    labelEl.textContent = new Date(year, month, 1).toLocaleDateString([], { month: 'long', year: 'numeric' });
+    detailsEl.classList.add('hidden');
+    detailsEl.innerHTML = '';
+
+    // Entries for this pattern grouped by day key.
+    const byDay = {};
+    entriesForPattern(pattern).forEach(item => {
+        const key = dateKey(item.date);
+        (byDay[key] = byDay[key] || []).push(item);
+    });
+
+    gridEl.innerHTML = '';
+
+    // Weekday headers
+    ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(name => {
+        const cell = document.createElement('div');
+        cell.className = 'calendar-dayname';
+        cell.textContent = name;
+        gridEl.appendChild(cell);
+    });
+
+    const firstWeekday = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const todayKey = dateKey(Date.now());
+
+    for (let i = 0; i < firstWeekday; i++) {
+        const blank = document.createElement('div');
+        blank.className = 'calendar-cell';
+        gridEl.appendChild(blank);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const entries = byDay[key];
+        const cell = document.createElement('div');
+        cell.className = 'calendar-cell calendar-day';
+        if (key === todayKey) cell.classList.add('calendar-today');
+        cell.textContent = day;
+
+        if (entries && entries.length > 0) {
+            cell.classList.add('calendar-logged');
+            cell.setAttribute('role', 'button');
+            cell.setAttribute('tabindex', '0');
+            cell.setAttribute('aria-label', `${day}: ${entries.map(e => e.name).join(', ')}`);
+            const showDetails = () => {
+                detailsEl.innerHTML = `
+                    <div class="calendar-details-title">${new Date(year, month, day).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}</div>
+                    <ul class="calendar-details-list">${entries.map(e => `<li>${e.name}</li>`).join('')}</ul>
+                `;
+                detailsEl.classList.remove('hidden');
+            };
+            cell.addEventListener('click', showDetails);
+            cell.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); showDetails(); }
+            });
+        } else {
+            cell.classList.add('calendar-empty-day');
+        }
+        gridEl.appendChild(cell);
+    }
 }
 
 // --- History: Workout Detail / Edit / Delete ---

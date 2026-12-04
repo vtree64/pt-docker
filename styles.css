@@ -160,6 +160,25 @@ body {
 .muscle-card { background-color: var(--surface-color); padding: 8px; border-radius: 8px; border: 1px solid var(--border-color); text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .muscle-name { font-size: 11px; font-weight: 600; margin-bottom: 4px; color: var(--text-secondary); text-transform: uppercase; }
 .muscle-days { font-size: 16px; font-weight: bold; }
+.muscle-card-clickable { cursor: pointer; }
+.muscle-card-clickable:active { background-color: var(--primary-light); }
+.muscle-card-clickable:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+
+/* Movement pattern calendar */
+.calendar-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.calendar-month-label { font-weight: 600; font-size: 15px; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.calendar-dayname { text-align: center; font-size: 11px; font-weight: 600; color: var(--text-secondary); padding: 4px 0; text-transform: uppercase; }
+.calendar-cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 14px; }
+.calendar-day { border: 1px solid transparent; color: var(--text-primary); }
+.calendar-day.calendar-logged { background-color: var(--success-bg); border-color: var(--success); color: var(--success); font-weight: 700; cursor: pointer; }
+.calendar-day.calendar-logged:active { background-color: var(--success); color: var(--surface-color); }
+.calendar-day.calendar-empty-day { color: var(--text-secondary); opacity: 0.6; }
+.calendar-day.calendar-today { border-color: var(--primary-color); }
+.calendar-legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); }
+.calendar-legend-dot { width: 14px; height: 14px; border-radius: 4px; background-color: var(--success-bg); border: 1px solid var(--success); flex-shrink: 0; }
+.calendar-details-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+.calendar-details-list { margin-left: 16px; font-size: 13px; color: var(--text-primary); list-style-type: circle; }
 
 /* Cardio tracker (Indoor Cycling / Spin) */
 .cardio-tracker { display: flex; }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pt-tracker-v25';
+const CACHE_NAME = 'pt-tracker-v26';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

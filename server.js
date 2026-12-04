@@ -109,6 +109,11 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, db: DB_PATH, counts: storeCounts() });
 });
 
+// Must be defined BEFORE '/api/:store' so it isn't shadowed by the store route.
+app.get('/api/export', (_req, res) => {
+  res.json(Object.fromEntries([...STORES].map(store => [store, db.prepare(`SELECT data FROM ${store}`).all().map(rowToItem)])));
+});
+
 app.get('/api/:store', assertStore, (req, res) => {
   const rows = db.prepare(`SELECT data FROM ${req.params.store}`).all();
   res.json(rows.map(rowToItem));
@@ -199,10 +204,6 @@ app.post('/api/migrate/import', (req, res) => {
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
-});
-
-app.get('/api/export', (_req, res) => {
-  res.json(Object.fromEntries([...STORES].map(store => [store, db.prepare(`SELECT data FROM ${store}`).all().map(rowToItem)])));
 });
 
 app.use(express.static(__dirname, { extensions: ['html'] }));
