@@ -132,14 +132,6 @@ body {
 .section-title:first-child { margin-top: 8px; }
 
 /* Dashboard Matrix */
-.summary-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.card { background-color: var(--surface-color); padding: 16px; border-radius: 16px; border: none; }
-.card-title { font-size: 14px; color: var(--text-secondary); }
-.card-value { font-size: 24px; font-weight: 600; margin-top: 4px; }
-.dashboard-summary-action { color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
-.dashboard-summary-action:active { background-color: var(--primary-light); }
-.dashboard-summary-action:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-.card-action-hint { color: var(--primary-color); font-size: 12px; font-weight: 600; margin-top: 8px; }
 
 .dashboard-section-header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 24px; }
 .dashboard-section-header .section-title { margin: 0 0 10px; }

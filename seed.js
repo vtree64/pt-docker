@@ -33,7 +33,7 @@ const SEED_EXERCISES = [
     { id: "e16", name: "Open-Book Stretch", categories: ["Back Rotation"], type: "stretch", instructions: "" },
 
     // Anti-Side Bending
-    { id: "e17", name: "Farmer's Carry", categories: ["Back Anti-Side Bending"], type: "load", instructions: "" },
+    { id: "e17", name: "Farmer's Carry", categories: ["Back Anti-Side Bending"], type: "load", movement: "Carry", instructions: "" },
     { id: "e18", name: "Side Plank", categories: ["Back Anti-Side Bending"], type: "load", instructions: "" },
     { id: "e19", name: "Bananasana", categories: ["Back Anti-Side Bending"], type: "stretch", instructions: "" },
 
@@ -49,7 +49,7 @@ const SEED_EXERCISES = [
     { id: "e26", name: "Anterior Chain Reach", categories: ["Back Anti-Extension"], type: "stretch", instructions: "" },
 
     // Anti-Flexion
-    { id: "e27", name: "Kettlebell Goblet Squat", categories: ["Back Anti-Flexion"], type: "load", instructions: "" },
+    { id: "e27", name: "Kettlebell Goblet Squat", categories: ["Back Anti-Flexion"], type: "load", movement: "Squat", instructions: "" },
     { id: "e28", name: "Heavy Farmer's Walk", categories: ["Back Anti-Flexion"], type: "load", instructions: "" },
     { id: "e29", name: "Child's Pose (wide knees)", categories: ["Back Anti-Flexion"], type: "stretch", instructions: "" },
 
@@ -60,7 +60,7 @@ const SEED_EXERCISES = [
     { id: "e33", name: "Couch Stretch", categories: ["Hip Flexion"], type: "stretch", instructions: "" },
 
     // Hip Extension / Hamstrings / Glutes
-    { id: "e34", name: "Kettlebell RDL", categories: ["Hip Extension", "Hamstrings"], type: "load", instructions: "" },
+    { id: "e34", name: "Kettlebell RDL", categories: ["Hip Extension", "Hamstrings"], type: "load", movement: "Hinge", instructions: "" },
     { id: "e35", name: "Single-Leg Hip Thrust", categories: ["Hip Extension", "Glutes"], type: "load", instructions: "" },
     { id: "e36", name: "Roman Chair Hip Extension", categories: ["Hip Extension", "Glutes", "Back Flexion", "Back Extension"], type: "load", instructions: "" },
     { id: "e37", name: "Supine Hamstring Strap Stretch", categories: ["Hip Extension", "Hamstrings"], type: "stretch", instructions: "" },
@@ -91,12 +91,23 @@ const SEED_EXERCISES = [
     { id: "e48", name: "Deadbug with 3-Second Exhale Hold", categories: ["Back Anti-Extension", "Hip Flexion"], type: "load", instructions: "" },
     { id: "e49", name: "Side Plank with Clamshell / Leg Raise", categories: ["Back Anti-Side Bending", "Hip Abduction"], type: "load", instructions: "" },
     { id: "e50", name: "Single-Leg Glute Bridge / B-Stance Bridge", categories: ["Hip Extension", "Glutes"], type: "load", instructions: "" },
-    { id: "e51", name: "Bodyweight Hinge / \"Good Morning\"", categories: ["Back Anti-Flexion", "Hamstrings"], type: "load", instructions: "Hands behind head" },
+    { id: "e51", name: "Bodyweight Hinge / \"Good Morning\"", categories: ["Back Anti-Flexion", "Hamstrings"], type: "load", movement: "Hinge", instructions: "Hands behind head" },
     { id: "e52", name: "Half-Kneeling Hip Flexor / Psoas Reach", categories: ["Hip Flexion"], type: "stretch", instructions: "Squeeze trailing glute" },
 
     // Other Generic
     { id: "o1", name: "Treadmill Walking", categories: [], type: "n/a", instructions: "" },
     { id: "o2", name: "Stationary Bike", categories: [], type: "n/a", instructions: "" },
+
+    // Movement Patterns (Older-Adult Load Tracking) — kept in the "Other"
+    // dropdown group for now; tagged with an explicit movement pattern so the
+    // History tab can count them.
+    { id: "e53", name: "Bench", categories: [], type: "n/a", movement: "Push", instructions: "" },
+    { id: "e54", name: "Incline Bench", categories: [], type: "n/a", movement: "Push", instructions: "" },
+    { id: "e55", name: "DB Row", categories: [], type: "n/a", movement: "Pull", instructions: "" },
+    { id: "e56", name: "Lat Pulldown", categories: [], type: "n/a", movement: "Pull", instructions: "" },
+    { id: "e57", name: "Banded Row", categories: [], type: "n/a", movement: "Pull", instructions: "" },
+    { id: "e58", name: "Suitcase Carry", categories: [], type: "n/a", movement: "Carry", instructions: "" },
+
 
     // Muscle Groups (Other Workouts)
     { id: "m1", name: "Chest", categories: [], type: "n/a", instructions: "" },
@@ -159,6 +170,40 @@ export const EXERCISE_GROUPS = [
   { id: 'reformer', label: 'Reformer' },
   { id: 'other', label: 'Other' }
 ];
+
+// Movement patterns tracked on the History tab (older-adult load tracking).
+export const MOVEMENT_PATTERNS = ['Push', 'Pull', 'Carry', 'Hinge', 'Squat'];
+
+// Movement-pattern backfill for exercises that already exist in installs.
+const MOVEMENT_BACKFILL = [
+  { id: 'e17', movement: 'Carry' },  // Farmer's Carry
+  { id: 'e27', movement: 'Squat' },  // Kettlebell Goblet Squat
+  { id: 'e34', movement: 'Hinge' },  // Kettlebell RDL
+  { id: 'e51', movement: 'Hinge' }   // Bodyweight Hinge / "Good Morning"
+];
+
+// Which movement pattern an exercise counts toward (Push / Pull / Carry /
+// Hinge / Squat), or null. Prefers an explicit `movement` field; falls back
+// to name matching so recovered/imported data still tracks.
+const MOVEMENT_NAME_FALLBACKS = [
+  { pattern: 'Push', test: /bench/i },
+  { pattern: 'Pull', test: /\brow|pulldown/i },
+  { pattern: 'Carry', test: /carry/i },
+  { pattern: 'Hinge', test: /hinge|\brdl\b/i },
+  { pattern: 'Squat', test: /squat/i }
+];
+
+export function movementPattern(ex) {
+  if (!ex) return null;
+  if (typeof ex.movement === 'string' && MOVEMENT_PATTERNS.includes(ex.movement)) {
+    return ex.movement;
+  }
+  const name = ex.name || '';
+  for (const { pattern, test } of MOVEMENT_NAME_FALLBACKS) {
+    if (test.test(name)) return pattern;
+  }
+  return null;
+}
 
 const MUSCLE_PLACEHOLDERS = ['Chest', 'Shoulders', 'Biceps', 'Triceps', 'Quads', 'Glutes', 'Hamstrings'];
 
@@ -315,5 +360,10 @@ export async function checkAndSeedDB() {
         // Keep Session A's Roman Chair mapping and Session C definition current.
         await putAll('exercises', SEED_EXERCISES.filter(ex => ex.id === 'e36' && !exercises.find(old => old.id === ex.id)?.userEdited));
         await putAll('templates', SEED_TEMPLATES.filter(t => t.id === 't3' && !templates.find(old => old.id === t.id)?.userEdited));
+        // Backfill movement-pattern tags on existing exercises.
+        await putAll('exercises', MOVEMENT_BACKFILL.map(tag => {
+            const existing = exercises.find(old => old.id === tag.id);
+            return existing && !existing.userEdited ? { ...existing, movement: tag.movement } : null;
+        }).filter(Boolean));
     }
 }

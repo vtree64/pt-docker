@@ -1,6 +1,6 @@
 import { setupExerciseEditor, categoryLinks, muscleGroups } from './editor.js';
 import { initDB, getAll, get, put, putAll, remove } from './db.js';
-import { CATEGORIES, checkAndSeedDB, fillGroupedExerciseSelect } from './seed.js';
+import { CATEGORIES, checkAndSeedDB, fillGroupedExerciseSelect, MOVEMENT_PATTERNS, movementPattern } from './seed.js';
 
 // --- State ---
 let currentView = 'view-dashboard';
@@ -146,20 +146,7 @@ function renderDashboard() {
     const lastLogged = {}; // category -> { stretch: ts, load: ts }
     CATEGORIES.forEach(c => lastLogged[c] = { stretch: 0, load: 0 });
     
-    let neckCountThisWeek = 0;
-    
-    // Find the start of the current week (Monday at 00:00:00 local time)
-    const currentDate = new Date(now);
-    const dayOfWeek = currentDate.getDay(); // 0 is Sunday, 1 is Monday
-    const daysSinceMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-    const lastMonday = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate() - daysSinceMonday, 0, 0, 0, 0);
-    const startOfWeekMs = lastMonday.getTime();
-    
     workoutLogs.forEach(log => {
-        if (log.workout_kind === 'neck' && log.date >= startOfWeekMs) {
-            neckCountThisWeek++;
-        }
-        
         if (log.workout_kind !== 'pt') return;
         
         log.entries.forEach(entry => {
@@ -177,8 +164,6 @@ function renderDashboard() {
     // Render Matrix
     const matrixEl = document.getElementById('dashboard-matrix');
     matrixEl.innerHTML = '';
-    
-    let overdueCount = 0;
     
     CATEGORIES.forEach(cat => {
         const row = document.createElement('div');
@@ -207,7 +192,6 @@ function renderDashboard() {
             } else {
                 cell.classList.add('status-red');
                 cell.innerHTML = `<span class="status-dot status-red-dot"></span><span>${ts === 0 ? 'Never' : `${daysAgo}d`}</span>`;
-                overdueCount++;
             }
             
             cell.setAttribute('role', 'button');
@@ -226,9 +210,6 @@ function renderDashboard() {
         
         matrixEl.appendChild(row);
     });
-    
-    document.getElementById('neck-streak').textContent = `${neckCountThisWeek} / 5`;
-    document.getElementById('overdue-count').textContent = overdueCount;
 }
 
 // --- Quick Log / Forms ---
@@ -303,15 +284,6 @@ function renderRoutinesTab() {
 function setupEventListeners() {
     document.getElementById('btn-freeform').addEventListener('click', () => openWorkoutForm('pt', []));
     document.getElementById('btn-other').addEventListener('click', () => openWorkoutForm('other', []));
-    document.getElementById('neck-summary-card').addEventListener('click', () => {
-        const routineF = templatesList.find(template => template.id === 't6');
-        if (!routineF) {
-            showToast('Routine F is unavailable.');
-            return;
-        }
-        document.querySelector('.nav-item[data-target="view-log"]').click();
-        openWorkoutForm('neck', routineF.exercises, routineF);
-    });
     let newRoutineExercises = [];
 
     document.getElementById('btn-create-routine').addEventListener('click', () => {
@@ -762,39 +734,40 @@ function renderHistory(filter) {
     const listEl = document.getElementById('history-list');
     listEl.innerHTML = '';
     
-    // Muscle Group Tracker Logic
-    const targetMuscleGroups = ["Chest", "Shoulders", "Biceps", "Triceps", "Quads", "Glutes", "Hamstrings"];
-    const lastLogged = {};
-    targetMuscleGroups.forEach(m => lastLogged[m] = 0);
+    // Movement Pattern Tracker Logic (older-adult load tracking):
+    // counts how many times each pattern (Push / Pull / Carry / Hinge / Squat)
+    // has been performed in the past 10 days. Load exercises only.
+    const patternCounts = {};
+    MOVEMENT_PATTERNS.forEach(p => patternCounts[p] = 0);
     
+    const tenDaysAgo = Date.now() - 10 * 24 * 60 * 60 * 1000;
     workoutLogs.forEach(log => {
+        if (log.workout_kind === 'cardio') return;
+        if (log.date < tenDaysAgo) return;
         log.entries.forEach(entry => {
             const ex = exercisesMap[entry.exercise_id];
-            if (ex) muscleGroups(ex).forEach(group => {
-                if (group in lastLogged && log.date > lastLogged[group]) lastLogged[group] = log.date;
-            });
+            if (!ex || ex.type === 'stretch') return;
+            const pattern = movementPattern(ex);
+            if (pattern) patternCounts[pattern]++;
         });
     });
     
     const trackerEl = document.getElementById('muscle-group-tracker');
     if (trackerEl) {
         trackerEl.innerHTML = '';
-        const now = Date.now();
-        const msInDay = 24 * 60 * 60 * 1000;
         
-        targetMuscleGroups.forEach(m => {
-            const ts = lastLogged[m];
-            const daysAgo = ts === 0 ? Infinity : Math.floor((now - ts) / msInDay);
+        MOVEMENT_PATTERNS.forEach(m => {
+            const count = patternCounts[m];
             
             const card = document.createElement('div');
             card.className = 'muscle-card';
-            if (daysAgo < 7) card.classList.add('status-green');
-            else if (daysAgo <= 10) card.classList.add('status-yellow');
+            if (count >= 3) card.classList.add('status-green');
+            else if (count >= 1) card.classList.add('status-yellow');
             else card.classList.add('status-red');
             
             card.innerHTML = `
                 <div class="muscle-name">${m}</div>
-                <div class="muscle-days">${ts === 0 ? '-' : daysAgo + 'd'}</div>
+                <div class="muscle-days">${count}×</div>
             `;
             trackerEl.appendChild(card);
         });
